@@ -10,6 +10,8 @@ import 'package:my_app/constants/app_strings.dart';
 import 'package:my_app/routes/app_routes.dart';
 import 'package:my_app/widgets/auth/role_toggle_switch.dart';
 import 'package:my_app/widgets/auth/terms_checkbox.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:my_app/services/auth_service.dart';
 
 class CreateAccountView extends StatefulWidget {
   const CreateAccountView({super.key});
@@ -27,7 +29,8 @@ class _CreateAccountViewState extends State<CreateAccountView> {
       TextEditingController();
 
   int _selectedRoleIndex = 0; // 0 = Student, 1 = Tutor
-  bool _agreedToTerms = true;
+  bool _agreedToTerms = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -38,6 +41,132 @@ class _CreateAccountViewState extends State<CreateAccountView> {
     _confirmPasswordController.dispose();
     super.dispose();
   }
+
+  Future<void> createAccount() async {
+
+  // Check empty fields
+  if (_fullNameController.text.isEmpty ||
+      _emailController.text.isEmpty ||
+      _phoneController.text.isEmpty ||
+      _passwordController.text.isEmpty ||
+      _confirmPasswordController.text.isEmpty) {
+
+    Get.snackbar(
+      'Error',
+      'Please fill all fields.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+    return;
+  }
+
+  // Check password length
+  if (_passwordController.text.length < 8) {
+    Get.snackbar(
+      'Error',
+      'Password must be at least 8 characters.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+    return;
+  }
+
+  // Check passwords
+  if (_passwordController.text !=
+      _confirmPasswordController.text) {
+
+    Get.snackbar(
+      'Error',
+      'Passwords do not match.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+    return;
+  }
+
+  // Check terms
+  if (!_agreedToTerms) {
+    Get.snackbar(
+      'Error',
+      'Please accept the terms and conditions.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+    return;
+  }
+
+  setState(() {
+    _isLoading = true;
+  });
+
+  // Get selected role
+  String role = _selectedRoleIndex == 0
+      ? 'student'
+      : 'tutor';
+
+  try {
+
+    // Register user in Firebase
+    await AuthService().registerUser(
+      fullName: _fullNameController.text,
+      email: _emailController.text,
+      phone: _phoneController.text,
+      password: _passwordController.text,
+      role: role,
+    );
+
+    if (!mounted) return;
+
+    // Navigate according to role
+    if (role == 'student') {
+      Get.offAllNamed(AppRoutes.studentHome);
+    } else {
+      Get.offAllNamed(AppRoutes.tutorBottomNav);
+    }
+
+    Get.snackbar(
+      'Success',
+      'Account created successfully!',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+  } on FirebaseAuthException catch (e) {
+
+    String message = 'Something went wrong.';
+
+    if (e.code == 'email-already-in-use') {
+      message = 'This email is already registered.';
+    } else if (e.code == 'weak-password') {
+      message = 'Please choose a stronger password.';
+    } else if (e.code == 'invalid-email') {
+      message = 'Please enter a valid email.';
+    }
+
+    Get.snackbar(
+      'Registration Failed',
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+  } catch (e) {
+
+    Get.snackbar(
+      'Error',
+      'Unable to create account. Please try again.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+    debugPrint(e.toString());
+
+  } finally {
+
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -153,11 +282,10 @@ class _CreateAccountViewState extends State<CreateAccountView> {
 
                     // Create Account Button
                     CustomPrimaryButton(
-                      text: AppStrings.createAccount,
-                      hasShadow: true,
-                      onPressed: () {
-                        Get.toNamed(AppRoutes.login);
-                      },
+                    text: AppStrings.createAccount,
+                    hasShadow: true,
+                    isLoading: _isLoading,
+                    onPressed: createAccount,
                     ),
 
                     SizedBox(height: 18.h),
