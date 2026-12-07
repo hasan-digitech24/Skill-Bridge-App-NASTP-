@@ -10,6 +10,7 @@ class ExploreTutorModel {
   final bool isOnline;
   final bool isHome;
   final int availableIn;
+  final bool isVerified;
 
   const ExploreTutorModel({
     required this.id,
@@ -23,5 +24,6 @@ class ExploreTutorModel {
     this.isOnline = true,
     this.isHome = true,
     this.availableIn = 0,
+    this.isVerified = false,
   });
 }

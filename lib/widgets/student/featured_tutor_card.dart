@@ -45,9 +45,9 @@ class FeaturedTutorCard extends StatelessWidget {
                       color: colors.amber,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
-                      'TOP RATED',
-                      style: TextStyle(
+                    child: Text(
+                      tutor.isVerified ? 'VERIFIED' : 'NEW TUTOR',
+                      style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -66,7 +66,9 @@ class FeaturedTutorCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${tutor.rating} rating · 2k+ students',
+                    tutor.reviews > 0
+                        ? '${tutor.rating} rating · ${tutor.reviews} reviews'
+                        : 'Profile available for booking',
                     style: TextStyle(fontSize: w * 0.026, color: Colors.white),
                   ),
 

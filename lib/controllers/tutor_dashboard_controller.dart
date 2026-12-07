@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-
+import '../services/tutor_booking_service.dart';
 import '../data/tutor_repository.dart';
 import '../models/booking_request_model.dart';
 import '../models/session_model.dart';
@@ -7,11 +7,46 @@ import '../utils/date_helper.dart';
 
 class TutorDashboardController extends ChangeNotifier {
   final TutorRepository _repo = TutorRepository.instance;
+  final List<BookingRequestModel> _firestoreRequests = [];
+
+  bool isLoadingRequests = true;
+
+  String requestsError = '';
 
   bool showAll = false;
 
+  Future<void> loadRequests() async {
+
+    isLoadingRequests = true;
+    requestsError = '';
+
+    notifyListeners();
+
+    try {
+
+      List<BookingRequestModel> result =
+      await TutorBookingService().getTutorRequests();
+
+      _firestoreRequests
+        ..clear()
+        ..addAll(result);
+
+    } catch (e) {
+
+      requestsError = 'Unable to load booking requests.';
+
+      debugPrint(e.toString());
+
+    }
+
+    isLoadingRequests = false;
+
+    notifyListeners();
+  }
+
   TutorDashboardController() {
     _repo.addListener(notifyListeners);
+    loadRequests();
   }
 
   @override
@@ -37,9 +72,12 @@ class TutorDashboardController extends ChangeNotifier {
   // ---------- Requests ----------
 
   List<BookingRequestModel> get pendingRequests {
-    final list =
-        _repo.requests.where((r) => r.status == RequestStatus.pending).toList();
+    final list = _firestoreRequests
+        .where((r) => r.status == RequestStatus.pending)
+        .toList();
+
     list.sort((a, b) => a.sessionStart.compareTo(b.sessionStart));
+
     return list;
   }
 
@@ -56,9 +94,56 @@ class TutorDashboardController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void acceptRequest(String id) => _repo.respondToRequest(id, accept: true);
 
-  void declineRequest(String id) => _repo.respondToRequest(id, accept: false);
+  Future<bool> acceptRequest(String id) async {
+
+    try {
+
+      await TutorBookingService().respondToRequest(
+        id,
+        accept: true,
+      );
+
+      // Remove accepted request from pending list
+      _firestoreRequests.removeWhere((r) => r.id == id);
+
+      notifyListeners();
+
+      return true;
+
+    } catch (e) {
+
+      debugPrint(e.toString());
+
+      return false;
+    }
+  }
+
+
+  Future<bool> declineRequest(String id) async {
+
+    try {
+
+      await TutorBookingService().respondToRequest(
+        id,
+        accept: false,
+      );
+
+      // Remove declined request from pending list
+      _firestoreRequests.removeWhere((r) => r.id == id);
+
+      notifyListeners();
+
+      return true;
+
+    } catch (e) {
+
+      debugPrint(e.toString());
+
+      return false;
+    }
+  }
+
 
   // ---------- Statistics ----------
 

@@ -77,11 +77,12 @@ class TutorListCard extends StatelessWidget {
                         ),
                       ),
                       SizedBox(width: w * 0.015),
-                      Icon(
-                        Icons.verified,
-                        color: colors.primary,
-                        size: w * 0.05,
-                      ),
+                      if (tutor.isVerified)
+                        Icon(
+                          Icons.verified,
+                          color: colors.primary,
+                          size: w * 0.05,
+                        ),
                     ],
                   ),
                   SizedBox(height: w * 0.008),
@@ -95,28 +96,33 @@ class TutorListCard extends StatelessWidget {
                   SizedBox(height: w * 0.012),
                   Row(
                     children: [
-                      Icon(
-                        Icons.star_rounded,
-                        color: colors.amber,
-                        size: w * 0.04,
-                      ),
-                      SizedBox(width: w * 0.01),
-                      Text(
-                        '${tutor.rating}',
-                        style: TextStyle(
-                          fontSize: w * 0.031,
-                          fontWeight: FontWeight.w700,
-                          color: colors.navy,
+
+                      if (tutor.reviews > 0) ...[
+
+                        Icon(
+                          Icons.star_rounded,
+                          color: colors.amber,
+                          size: w * 0.04,
                         ),
-                      ),
-                      SizedBox(width: w * 0.01),
-                      Text(
-                        '(${tutor.reviews})',
-                        style: TextStyle(
-                          fontSize: w * 0.028,
-                          color: colors.textMuted,
+
+                        SizedBox(width: w * 0.01),
+
+                        Text('${tutor.rating}'),
+
+                        SizedBox(width: w * 0.01),
+
+                        Text('(${tutor.reviews})'),
+
+                      ] else
+
+                        Text(
+                          'New tutor',
+                          style: TextStyle(
+                            fontSize: w * 0.029,
+                            color: colors.textGrey,
+                          ),
                         ),
-                      ),
+
                     ],
                   ),
                   SizedBox(height: w * 0.015),

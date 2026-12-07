@@ -43,23 +43,50 @@ class ExploreScreen extends StatelessWidget {
                   SizedBox(height: w * 0.06),
 
                   // Featured
-                  Text(
-                    'FEATURED',
-                    style: TextStyle(
-                      fontSize: w * 0.026,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
-                      color: colors.primary,
-                    ),
-                  ),
-                  SizedBox(height: w * 0.01),
-                  const SectionTitle(title: 'Top tutors for you'),
-                  SizedBox(height: w * 0.035),
-                  FeaturedTutorCard(
-                    tutor: controller.featuredTutor,
-                    onViewProfile: () => _openDetail(controller.featuredTutor),
-                  ),
-                  SizedBox(height: w * 0.07),
+
+// Featured tutors
+                  Obx(() {
+
+                    if (controller.isLoading.value ||
+                        controller.tutors.isEmpty) {
+
+                      return const SizedBox.shrink();
+                    }
+
+                    final tutor = controller.tutors.first;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+
+                        Text(
+                          'FEATURED',
+                          style: TextStyle(
+                            fontSize: w * 0.026,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1,
+                            color: colors.primary,
+                          ),
+                        ),
+
+                        SizedBox(height: w * 0.01),
+
+                        const SectionTitle(
+                          title: 'Top tutors for you',
+                        ),
+
+                        SizedBox(height: w * 0.035),
+
+                        FeaturedTutorCard(
+                          tutor: tutor,
+                          onViewProfile: () => _openDetail(tutor),
+                        ),
+
+                        SizedBox(height: w * 0.07),
+                      ],
+                    );
+                  }),
+
 
                   // Popular
                   const SectionTitle(title: 'Popular near you'),
@@ -217,6 +244,28 @@ class ExploreScreen extends StatelessWidget {
     double w,
   ) {
     return Obx(() {
+
+      if (controller.isLoading.value) {
+        return const Center(
+          child: CircularProgressIndicator(),
+        );
+      }
+
+      if (controller.errorMessage.value.isNotEmpty) {
+        return Center(
+          child: Column(
+            children: [
+              Text(controller.errorMessage.value),
+
+              TextButton(
+                onPressed: controller.loadTutors,
+                child: const Text('Try Again'),
+              ),
+            ],
+          ),
+        );
+      }
+
       final list = controller.filteredTutors;
 
       if (list.isEmpty) {

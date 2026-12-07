@@ -227,6 +227,44 @@ class BookSessionScreen extends StatelessWidget {
         ),
       );
     }
+    Widget slotContent;
+
+    if (c.isLoadingAvailability.value) {
+
+      slotContent = const Center(
+        child: CircularProgressIndicator(),
+      );
+
+    } else if (c.availabilityError.value.isNotEmpty) {
+
+      slotContent = Column(
+        children: [
+
+          Text(c.availabilityError.value),
+
+          TextButton(
+            onPressed: c.loadAvailability,
+            child: const Text('Try Again'),
+          ),
+
+        ],
+      );
+
+    } else if (c.availableHours.isEmpty) {
+
+      slotContent = const Center(
+        child: Text(
+          'This tutor has not set availability for this day.',
+        ),
+      );
+
+    } else {
+
+      slotContent = Column(
+        children: rows,
+      );
+
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,7 +289,7 @@ class BookSessionScreen extends StatelessWidget {
           ),
         ),
         SizedBox(height: w * 0.03),
-        Column(children: rows),
+        slotContent,
         SizedBox(height: w * 0.025),
 
         // Legend
@@ -262,7 +300,7 @@ class BookSessionScreen extends StatelessWidget {
             SizedBox(width: w * 0.04),
             _legendItem('Selected', colors.primary, colors.primary, colors, w),
             SizedBox(width: w * 0.04),
-            _legendItem('Booked', colors.divider, colors.divider, colors, w),
+            _legendItem('Unavailable', colors.divider, colors.divider, colors, w),
           ],
         ),
       ],
@@ -539,16 +577,24 @@ class BookSessionScreen extends StatelessWidget {
             ],
           ),
           child: Center(
-            child: Obx(
-              () => Text(
+            child: Obx(() {
+
+              if (c.isSaving.value) {
+                return const CircularProgressIndicator(
+                  color: Colors.white,
+                );
+              }
+
+              return Text(
                 'Confirm Booking · \$${c.total.toStringAsFixed(2)}',
                 style: TextStyle(
                   fontSize: w * 0.038,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
                 ),
-              ),
-            ),
+              );
+
+            }),
           ),
         ),
       ),

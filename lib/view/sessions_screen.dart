@@ -102,40 +102,72 @@ class SessionsScreen extends StatelessWidget {
                   ),
                   SizedBox(height: w * 0.035),
 
-                  if (list.isEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.symmetric(vertical: w * 0.1),
-                      decoration: BoxDecoration(
-                        color: colors.cardBg,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
+
+                  if (c.isLoading.value)
+
+                    const Padding(
+                      padding: EdgeInsets.all(20),
                       child: Center(
-                        child: Text(
-                          'No sessions here yet',
-                          style: TextStyle(
-                            fontSize: w * 0.035,
-                            color: colors.textGrey,
+                        child: CircularProgressIndicator(),
+                      ),
+                    )
+
+                  else if (c.errorMessage.value.isNotEmpty)
+
+                    Column(
+                      children: [
+                        Text(c.errorMessage.value),
+
+                        TextButton(
+                          onPressed: () {
+                            c.loadSessions();
+                          },
+                          child: const Text('Try Again'),
+                        ),
+                      ],
+                    )
+
+                  else if (list.isEmpty)
+
+                      Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(vertical: w * 0.1),
+                        decoration: BoxDecoration(
+                          color: colors.cardBg,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Center(
+                          child: Text(
+                            'No sessions here yet',
+                            style: TextStyle(
+                              fontSize: w * 0.035,
+                              color: colors.textGrey,
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                      )
 
-                  for (final session in list)
-                    StudentSessionCard(
-                      session: session,
-                      onCancel: () => c.cancelSession(session.id),
-                      onPrimaryTap: () {
-                        if (session.status == StudentSessionStatus.completed) {
-                          c.bookAgain(session);
-                        } else if (session.isOnline &&
-                            session.status == StudentSessionStatus.confirmed) {
-                          c.joinSession(session);
-                        } else {
-                          c.viewDetails(session);
-                        }
-                      },
-                    ),
+                    else
+
+                      for (final session in list)
+
+                        StudentSessionCard(
+                          session: session,
+
+                          onCancel: () => c.cancelSession(session.id),
+
+                          onPrimaryTap: () {
+                            if (session.status == StudentSessionStatus.completed) {
+                              c.bookAgain(session);
+                            } else if (session.isOnline &&
+                                session.status == StudentSessionStatus.confirmed) {
+                              c.joinSession(session);
+                            } else {
+                              c.viewDetails(session);
+                            }
+                          },
+                        ),
+
                 ],
               ),
             ),

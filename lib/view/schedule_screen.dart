@@ -78,22 +78,51 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    if (sessions.isEmpty)
-                      const EmptyState(
-                        icon: Icons.event_available_outlined,
-                        title: 'No classes scheduled',
-                        message:
-                            'Accepted sessions will appear here on their date.',
-                      )
-                    else
-                      for (int i = 0; i < sessions.length; i++)
-                        _TimelineRow(
-                          key: ValueKey(sessions[i].id),
-                          session: sessions[i],
-                          isLast: i == sessions.length - 1,
-                          onMarkCompleted: () =>
-                              controller.markCompleted(sessions[i].id),
+                    if (controller.isLoading)
+
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(20),
+                          child: CircularProgressIndicator(),
                         ),
+                      )
+
+                    else if (controller.errorMessage.isNotEmpty)
+
+                      Column(
+                        children: [
+
+                          Text(controller.errorMessage),
+
+                          TextButton(
+                            onPressed: () {
+                              controller.loadSessions();
+                            },
+                            child: const Text('Try Again'),
+                          ),
+
+                        ],
+                      )
+
+                    else if (sessions.isEmpty)
+
+                        const EmptyState(
+                          icon: Icons.event_available_outlined,
+                          title: 'No classes scheduled',
+                          message: 'Accepted sessions will appear here on their date.',
+                        )
+
+                      else
+
+                        for (int i = 0; i < sessions.length; i++)
+
+                          _TimelineRow(
+                            key: ValueKey(sessions[i].id),
+                            session: sessions[i],
+                            isLast: i == sessions.length - 1,
+                            onMarkCompleted: () =>
+                                controller.markCompleted(sessions[i].id),
+                          ),
                   ],
                 ),
               ),

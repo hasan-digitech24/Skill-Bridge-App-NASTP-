@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:my_app/models/availability_model.dart';
+import 'package:my_app/services/booking_service.dart';
 import 'package:get/get.dart';
 import 'package:my_app/controllers/sessions_controller.dart';
 import 'package:my_app/controllers/student_nav_controller.dart';
@@ -11,37 +13,23 @@ class BookSessionController extends GetxController {
   late final ExploreTutorModel tutor;
   late final List<DateTime> dates; // next 7 days
 
-  // Time slots shown in the grid
-  final slots = const [
-    TimeOfDay(hour: 9, minute: 0),
-    TimeOfDay(hour: 10, minute: 0),
-    TimeOfDay(hour: 11, minute: 30),
-    TimeOfDay(hour: 13, minute: 0),
-    TimeOfDay(hour: 14, minute: 30),
-    TimeOfDay(hour: 16, minute: 0),
-    TimeOfDay(hour: 18, minute: 30),
-    TimeOfDay(hour: 19, minute: 0),
-    TimeOfDay(hour: 20, minute: 0),
-  ];
-
-  // Demo "already booked" slots. Key = weekday (1 = Mon), value = slot indexes.
-  final _booked = const {
-    1: [1, 6],
-    2: [0, 4],
-    3: [1, 6],
-    4: [2, 5],
-    5: [3, 7],
-    6: [0],
-    7: <int>[],
-  };
+  final slots = AvailabilityModel.hours.map((hour) {
+    return TimeOfDay(hour: hour, minute: 0);
+  }).toList();
 
   // ---------- Selected values ----------
   final selectedDateIndex = 0.obs;
   final selectedSlot = (-1).obs; // -1 = nothing selected yet
   final isOnline = true.obs;
   final hours = 1.0.obs;
-
+  final isSaving = false.obs;
   final serviceFee = 2.5;
+  final isLoadingAvailability = true.obs;
+
+  final availabilityError = ''.obs;
+
+  Set<int> availableHours = {};
+  Set<int> reservedBlocks = {};
 
   @override
   void onInit() {
@@ -68,6 +56,7 @@ class BookSessionController extends GetxController {
       7,
       (i) => DateTime(today.year, today.month, today.day + i),
     );
+    loadAvailability();
   }
 
   // ---------- Date ----------
@@ -77,8 +66,12 @@ class BookSessionController extends GetxController {
       '${DateHelper.monthFull(selectedDate)} ${selectedDate.year}';
 
   void selectDate(int index) {
+
     selectedDateIndex.value = index;
-    selectedSlot.value = -1; // times are different on every day
+
+    selectedSlot.value = -1;
+
+    loadAvailability();
   }
 
   // ---------- Time ----------
@@ -87,18 +80,54 @@ class BookSessionController extends GetxController {
     return DateHelper.time12(DateTime(2000, 1, 1, t.hour, t.minute));
   }
 
+
   bool isBooked(int index) {
-    final date = selectedDate;
 
-    // already booked by someone else
-    final bookedIndexes = _booked[date.weekday] ?? <int>[];
-    if (bookedIndexes.contains(index)) return true;
+    if (isLoadingAvailability.value) {
+      return true;
+    }
 
-    // time already passed today
+    if (availabilityError.value.isNotEmpty) {
+      return true;
+    }
+
     final slot = slots[index];
-    final slotTime = DateTime(date.year, date.month, date.day, slot.hour, slot.minute);
-    return slotTime.isBefore(DateTime.now());
+
+    final start = DateTime(
+      selectedDate.year,
+      selectedDate.month,
+      selectedDate.day,
+      slot.hour,
+      slot.minute,
+    );
+
+    // Calculate required 30-minute blocks
+    final blocksNeeded = (hours.value * 2).round();
+
+    for (int i = 0; i < blocksNeeded; i++) {
+
+      final block = start.add(
+        Duration(minutes: i * 30),
+      );
+
+      // Check tutor's availability
+      if (!availableHours.contains(block.hour)) {
+        return true;
+      }
+
+      // Check Firestore reservations
+      final blockId =
+          block.toUtc().millisecondsSinceEpoch;
+
+      if (reservedBlocks.contains(blockId)) {
+        return true;
+      }
+    }
+
+    // Check if time has already passed
+    return start.isBefore(DateTime.now());
   }
+
 
   void selectSlot(int index) {
     if (isBooked(index)) return;
@@ -136,40 +165,180 @@ class BookSessionController extends GetxController {
   String get feeLabel =>
       '\$${tutor.price.round()} x $hoursNumber ${hours.value == 1 ? 'hour' : 'hours'}';
 
-  // ---------- Confirm ----------
-  void confirmBooking() {
+  Future<void> loadAvailability() async {
+
+    isLoadingAvailability.value = true;
+
+    availabilityError.value = '';
+
+    availableHours.clear();
+
+    try {
+
+      // Get tutor availability from Firebase
+      final data = await BookingService()
+          .getTutorAvailability(tutor.id);
+
+      // Check if tutor is available
+      if (data['isAvailable'] == true) {
+
+        final weeklySlots =
+        Map<String, dynamic>.from(
+          data['availabilitySlots'] ?? {},
+        );
+
+        // Get selected day's available hours
+        final daySlots =
+        weeklySlots[selectedDate.weekday.toString()];
+
+        if (daySlots is List) {
+
+          for (final hour in daySlots) {
+
+            if (hour is num) {
+              availableHours.add(hour.toInt());
+            }
+
+          }
+        }
+      }
+      // Get already reserved time blocks
+      reservedBlocks.clear();
+
+      reservedBlocks.addAll(
+        await BookingService().getReservedBlocks(
+          tutor.id,
+          selectedDate,
+        ),
+      );
+
+    } catch (e) {
+
+      availabilityError.value =
+      'Unable to load tutor availability.';
+
+      debugPrint(e.toString());
+
+    }
+
+    isLoadingAvailability.value = false;
+  }
+
+  Future<void> confirmBooking() async {
+
+    if (isSaving.value) return;
+
+    // Check selected time
     if (selectedSlot.value == -1) {
       Get.snackbar('Pick a time', 'Please choose a time slot first.');
       return;
     }
 
+    // Don't allow demo tutor bookings
+    if (tutor.id == 'demo') {
+      Get.snackbar('Error', 'Please select a real tutor.');
+      return;
+    }
+
+    // Check teaching mode
+    if (isOnline.value && !tutor.isOnline) {
+      Get.snackbar('Unavailable', 'This tutor does not teach online.');
+      return;
+    }
+
+    if (!isOnline.value && !tutor.isHome) {
+      Get.snackbar('Unavailable', 'This tutor does not teach at home.');
+      return;
+    }
+
     final date = selectedDate;
     final slot = slots[selectedSlot.value];
-    final start = DateTime(date.year, date.month, date.day, slot.hour, slot.minute);
 
-    final session = StudentSessionModel(
-      id: 'booking_${DateTime.now().millisecondsSinceEpoch}',
-      tutorName: tutor.name,
-      subject: tutor.subject,
-      image: tutor.image,
-      start: start,
-      durationMinutes: (hours.value * 60).round(),
-      isOnline: isOnline.value,
-      fee: total,
-      status: StudentSessionStatus.pending,
+    final start = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      slot.hour,
+      slot.minute,
     );
 
-    // Add it to the Sessions page (create the controller if it isn't open yet)
-    final sessionsController = Get.isRegistered<SessionsController>()
-        ? Get.find<SessionsController>()
-        : Get.put(SessionsController());
-    sessionsController.addSession(session);
-    sessionsController.selectTab(0); // show the Pending tab
+    isSaving.value = true;
 
-    // Go back to the student home and open the Sessions tab
-    Get.until((route) => route.settings.name == AppRoutes.studentHome);
-    Get.find<StudentShellController>().changeTab(1);
+    try {
 
-    Get.snackbar('Request sent', 'Waiting for ${tutor.name} to confirm.');
+      // Save booking to Firebase
+      String bookingId = await BookingService().createBooking(
+
+        tutorId: tutor.id,
+        tutorName: tutor.name,
+        subject: tutor.subject,
+
+        sessionStart: start,
+
+        durationMinutes: (hours.value * 60).round(),
+
+        isOnline: isOnline.value,
+
+        price: sessionFee,
+        serviceFee: serviceFee,
+        totalFee: total,
+
+      );
+
+      // Create local session for immediate display
+      final session = StudentSessionModel(
+
+        id: bookingId,
+        tutorName: tutor.name,
+        subject: tutor.subject,
+        image: tutor.image,
+
+        start: start,
+
+        durationMinutes: (hours.value * 60).round(),
+
+        isOnline: isOnline.value,
+
+        fee: total,
+
+        status: StudentSessionStatus.pending,
+
+      );
+
+      // Add to existing sessions controller
+      final sessionsController = Get.isRegistered<SessionsController>()
+          ? Get.find<SessionsController>()
+          : Get.put(SessionsController());
+
+      sessionsController.addSession(session);
+
+      sessionsController.selectTab(0);
+
+      // Return to student home
+      Get.until(
+            (route) => route.settings.name == AppRoutes.studentHome,
+      );
+
+      Get.find<StudentShellController>().changeTab(1);
+
+      Get.snackbar(
+        'Request sent',
+        'Waiting for ${tutor.name} to confirm.',
+      );
+
+    } catch (e) {
+
+      debugPrint('Booking Error: $e');
+
+      Get.snackbar(
+        'Booking Failed',
+        'Unable to send booking request. Please try again.',
+      );
+
+    } finally {
+
+      isSaving.value = false;
+    }
   }
+
 }
