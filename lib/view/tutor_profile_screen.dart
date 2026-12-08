@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:my_app/services/tutor_service.dart';
 import '../../../controllers/tutor_profile_controller.dart';
 import '../../../models/availability_model.dart';
 import '../../../theme/app_colors.dart';
@@ -142,11 +144,38 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
     }
   }
 
-  void _save() {
+
+  Future<void> _save() async {
+
     controller.setAbout(aboutField.text);
+
+    // Check profile information
     final error = controller.save();
-    _showMessage(error ?? 'Changes saved');
+
+    if (error != null) {
+      _showMessage(error);
+      return;
+    }
+
+    try {
+
+      // Save profile to Firebase
+      await TutorService().saveTutorProfile(controller.draft);
+
+      if (!mounted) return;
+
+      _showMessage('Profile saved successfully!');
+
+    } catch (e) {
+
+      debugPrint('Profile Error: $e');
+
+      if (!mounted) return;
+
+      _showMessage('Unable to save profile. Please try again.');
+    }
   }
+
 
   @override
   Widget build(BuildContext context) {

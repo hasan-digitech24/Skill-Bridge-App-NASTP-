@@ -248,8 +248,37 @@ class _TutorDashboardScreenState extends State<TutorDashboardScreen> {
     );
   }
 
+
   Widget _buildRequests() {
+
+    // Show loading indicator
+    if (controller.isLoadingRequests) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    // Show error
+    if (controller.requestsError.isNotEmpty) {
+      return Column(
+        children: [
+
+          Text(controller.requestsError),
+
+          TextButton(
+            onPressed: () {
+              controller.loadRequests();
+            },
+            child: const Text('Try Again'),
+          ),
+
+        ],
+      );
+    }
+
     final requests = controller.visibleRequests;
+
+    // Show empty message
     if (requests.isEmpty) {
       return const Padding(
         padding: EdgeInsets.only(bottom: 12),
@@ -260,24 +289,49 @@ class _TutorDashboardScreenState extends State<TutorDashboardScreen> {
         ),
       );
     }
+
+    // Show actual booking requests
     return Column(
       children: [
+
         for (final request in requests)
+
           BookingRequestCard(
             key: ValueKey(request.id),
+
             request: request,
-            onAccept: () {
-              controller.acceptRequest(request.id);
-              _showMessage('Request accepted. Added to your schedule.');
+
+            onAccept: () async {
+
+              final success = await controller.acceptRequest(request.id);
+
+              if (!mounted) return;
+
+              if (success) {
+                _showMessage('Request accepted. Added to your schedule.');
+              } else {
+                _showMessage('Unable to accept this request. Please try again.');
+              }
             },
-            onDecline: () {
-              controller.declineRequest(request.id);
-              _showMessage('Request declined.');
+
+            onDecline: () async {
+
+              final success = await controller.declineRequest(request.id);
+
+              if (!mounted) return;
+
+              if (success) {
+                _showMessage('Request declined.');
+              } else {
+                _showMessage('Unable to decline this request. Please try again.');
+              }
             },
           ),
+
       ],
     );
   }
+
 
   Widget _buildNextClass() {
     if (controller.nextClass == null) return const SizedBox.shrink();

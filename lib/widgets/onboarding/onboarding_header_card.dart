@@ -90,7 +90,7 @@ class OnboardingHeaderCard extends StatelessWidget {
               ),
             ),
 
-            // 4. Central Content: Logo on top, Book PNG Image + Badges in center
+            // 4. Central Content: Logo on top left, Book + Badges in center
             SafeArea(
               bottom: false,
               child: Padding(
@@ -98,7 +98,7 @@ class OnboardingHeaderCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // SkillBridge Logo with White Container behind Icon
+                    // SkillBridge Logo
                     SkillBridgeLogo(
                       textColor: AppColors.white,
                       iconContainerSize: 38.w,
@@ -117,7 +117,7 @@ class OnboardingHeaderCard extends StatelessWidget {
                           clipBehavior: Clip.none,
                           alignment: Alignment.center,
                           children: [
-                            // Book PNG asset from user's design (transparent background)
+                            // Book PNG asset
                             Image.asset(
                               AppAssets.bookIllustration,
                               width: 220.w,

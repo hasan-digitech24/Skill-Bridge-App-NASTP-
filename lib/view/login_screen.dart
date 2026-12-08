@@ -8,10 +8,12 @@ import 'package:my_app/components/custom_primary_button.dart';
 import 'package:my_app/components/custom_text_field.dart';
 import 'package:my_app/components/skill_bridge_logo.dart';
 import 'package:my_app/components/social_auth_button.dart';
-import 'package:my_app/constants/app_colors.dart';
 import 'package:my_app/constants/app_strings.dart';
 import 'package:my_app/routes/app_routes.dart';
 import 'package:my_app/widgets/auth/or_divider.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:my_app/services/auth_service.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -23,6 +25,13 @@ class LoginView extends StatefulWidget {
 class _LoginViewState extends State<LoginView> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  bool _isLoading = false;
+
+
+
+
+
+
 
   @override
   void dispose() {
@@ -31,10 +40,109 @@ class _LoginViewState extends State<LoginView> {
     super.dispose();
   }
 
+
+Future<void> loginUser() async {
+
+  // Check empty fields
+  if (_emailController.text.isEmpty ||
+      _passwordController.text.isEmpty) {
+
+    Get.snackbar(
+      'Error',
+      'Please enter email and password.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+    return;
+  }
+
+  setState(() {
+    _isLoading = true;
+  });
+
+  try {
+
+    // Login using Firebase
+    String role = await AuthService().loginUser(
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+
+    if (!mounted) return;
+
+    // Navigate according to user role
+    if (role == 'tutor') {
+      Get.offAllNamed(AppRoutes.tutorBottomNav);
+    } else {
+      Get.offAllNamed(AppRoutes.studentHome);
+    }
+
+    Get.snackbar(
+      'Success',
+      'Login successful!',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+  } on FirebaseAuthException catch (e) {
+
+    String message = 'Unable to login. Please try again.';
+
+    if (e.code == 'invalid-credential' ||
+        e.code == 'user-not-found' ||
+        e.code == 'wrong-password') {
+
+      message = 'Incorrect email or password.';
+
+    } else if (e.code == 'invalid-email') {
+
+      message = 'Please enter a valid email.';
+
+    } else if (e.code == 'too-many-requests') {
+
+      message = 'Too many attempts. Try again later.';
+    }
+
+    Get.snackbar(
+      'Login Failed',
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+  } on FirebaseException catch (e) {
+
+    Get.snackbar(
+      'Database Error',
+      e.message ?? 'Unable to load your profile.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+  } catch (e) {
+
+    debugPrint(e.toString());
+
+    Get.snackbar(
+      'Error',
+      'Something went wrong. Please try again.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+
+  } finally {
+
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+}
+
+
+
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -53,11 +161,10 @@ class _LoginViewState extends State<LoginView> {
                   children: [
                     SizedBox(height: 12.h),
 
-                    // SkillBridge Logo with White Container
-                    SkillBridgeLogo(
-                      textColor: AppColors.black,
-                      iconContainerSize: 38.w,
-                      fontSize: 20.sp,
+                    // SkillBridge Logo
+                    const SkillBridgeLogo(
+                      iconContainerSize: 38,
+                      fontSize: 20,
                       showWhiteContainer: true,
                     ),
 
@@ -69,7 +176,7 @@ class _LoginViewState extends State<LoginView> {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 28.sp,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.black,
+                        color: colorScheme.onSurface,
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -82,7 +189,7 @@ class _LoginViewState extends State<LoginView> {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 14.sp,
                         fontWeight: FontWeight.w400,
-                        color: AppColors.textSecondary,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
 
@@ -120,7 +227,7 @@ class _LoginViewState extends State<LoginView> {
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 13.sp,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
+                            color: colorScheme.primary,
                           ),
                         ),
                       ),
@@ -130,13 +237,11 @@ class _LoginViewState extends State<LoginView> {
 
                     // Login Button with Shadow
                     CustomPrimaryButton(
-                      text: AppStrings.login,
-                      hasShadow: true,
-                      onPressed: () {
-                        // Handle Login
-                        Get.toNamed(AppRoutes.tutorBottomNav);
-                      },
-                    ),
+                    text: AppStrings.login,
+                    hasShadow: true,
+                    isLoading: _isLoading,
+                    onPressed: loginUser,
+                  ),
 
                     SizedBox(height: 28.h),
 
